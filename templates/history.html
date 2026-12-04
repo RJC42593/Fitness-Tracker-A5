@@ -4,6 +4,10 @@
     <h1>Workout History</h1>
     <p>Review your recorded workouts, beginning with the most recent.</p>
 
+    {% if date_warning %}
+        <p class="warning" role="status">{{ date_warning }}</p>
+    {% endif %}
+
     {% if workouts %}
         <div class="table-wrap" role="region" aria-label="Saved workouts table" tabindex="0">
             <table>
@@ -22,7 +26,7 @@
                 <tbody>
                     {% for workout in workouts %}
                         <tr>
-                            <td>{{ workout.date }}</td>
+                            <td>{{ workout.display_date }}</td>
                             <td>{{ workout.exercise }}</td>
                             <td>{{ workout.sets }}</td>
                             <td>{{ workout.reps }}</td>

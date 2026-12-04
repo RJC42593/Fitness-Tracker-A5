@@ -16,6 +16,7 @@ from pymongo.errors import PyMongoError
 
 from database import init_database
 from progress import build_progress_chart
+from service_client import DateServiceError, format_history_dates
 from workouts import (
     EXERCISES,
     exercise_choices,
@@ -32,10 +33,14 @@ def create_app(test_config=None):
     load_dotenv(settings_file, interpolate=False)
 
     app = Flask(__name__)
+    app.logger.setLevel('INFO')
     app.secret_key = os.getenv('SECRET_KEY') or secrets.token_hex(32)
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['MONGODB_URI'] = os.getenv('MONGODB_URI', '').strip()
     app.config['MONGODB_DB'] = os.getenv('MONGODB_DB', 'fitness_tracker').strip()
+    app.config['DATE_FORMAT_URL'] = os.getenv(
+        'DATE_FORMAT_URL', 'http://127.0.0.1:5001/format'
+    ).strip()
 
     if test_config is not None:
         app.config.update(test_config)
@@ -108,10 +113,36 @@ def create_app(test_config=None):
                 503,
             )
 
+        date_warning = None
+        dates = []
+
+        for workout in workouts:
+            dates.append(workout['date'])
+
+        if dates:
+            try:
+                display_dates = format_history_dates(dates)
+            except DateServiceError:
+                display_dates = dates
+                date_warning = (
+                    'Date formatting is unavailable. '
+                    'Your workouts are shown with their original dates.'
+                )
+        else:
+            display_dates = []
+
+        display_workouts = []
+
+        for workout, display_date in zip(workouts, display_dates):
+            row = dict(workout)
+            row['display_date'] = display_date
+            display_workouts.append(row)
+
         return render_template(
             'history.html',
             title='Workout History',
-            workouts=workouts,
+            workouts=display_workouts,
+            date_warning=date_warning,
         )
 
     @app.get('/progress')
