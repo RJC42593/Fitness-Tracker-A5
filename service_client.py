@@ -1,5 +1,6 @@
-"""Request dates and weight conversions from separate HTTP services."""
+"""Request dates, conversions, and avatars from separate HTTP services."""
 
+import base64
 import json
 from math import isfinite
 from urllib.error import HTTPError, URLError
@@ -14,6 +15,45 @@ class DateServiceError(Exception):
 
 class UnitServiceError(Exception):
     """The conversion service could not provide a weight in kilograms."""
+
+
+class AvatarServiceError(Exception):
+    """The avatar service could not provide a PNG image."""
+
+
+def generate_avatar(initials, foreground, background, size):
+    payload = {
+        'initials': initials,
+        'foreground': foreground,
+        'background': background,
+        'size': size,
+    }
+    request = Request(
+        current_app.config['AVATAR_URL'],
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+        method='POST',
+    )
+
+    current_app.logger.info('Avatar Generator request: %s', json.dumps(payload))
+
+    try:
+        with urlopen(request, timeout=3) as response:
+            image = response.read()
+            content_type = response.headers.get_content_type()
+    except HTTPError as error:
+        error.close()
+        raise AvatarServiceError('Avatar generation request failed.') from None
+    except (URLError, OSError, ValueError):
+        raise AvatarServiceError('Avatar service is unavailable.') from None
+
+    if content_type != 'image/png' or not image.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise AvatarServiceError('Avatar service returned an invalid image.')
+
+    current_app.logger.info(
+        'Avatar Generator response: image/png, %s bytes', len(image)
+    )
+    return base64.b64encode(image).decode('ascii')
 
 
 def format_history_dates(dates):

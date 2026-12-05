@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -17,9 +18,11 @@ from pymongo.errors import PyMongoError
 from database import init_database
 from progress import build_progress_chart
 from service_client import (
+    AvatarServiceError,
     DateServiceError,
     UnitServiceError,
     format_history_dates,
+    generate_avatar,
     weight_in_kilograms,
 )
 from workouts import (
@@ -49,6 +52,9 @@ def create_app(test_config=None):
     app.config['UNIT_CONVERSION_URL'] = os.getenv(
         'UNIT_CONVERSION_URL', 'http://127.0.0.1:5004/convert'
     ).strip()
+    app.config['AVATAR_URL'] = os.getenv(
+        'AVATAR_URL', 'http://127.0.0.1:5003/avatar'
+    ).strip()
 
     if test_config is not None:
         app.config.update(test_config)
@@ -58,6 +64,42 @@ def create_app(test_config=None):
     @app.get('/')
     def home():
         return render_template('home.html', title='Home')
+
+    @app.get('/avatar')
+    def avatar():
+        values = {
+            'initials': request.args.get('initials', '').strip(),
+            'foreground': request.args.get('foreground', '#FFFFFF'),
+            'background': request.args.get('background', '#2563EB'),
+            'size': request.args.get('size', '128'),
+        }
+        error = None
+        image = None
+
+        if 'initials' in request.args:
+            if not re.fullmatch(r'[A-Za-z]{1,2}', values['initials']):
+                error = 'Enter one or two letters A-Z for your initials.'
+            elif values['size'] not in ('64', '128', '256'):
+                error = 'Choose a size of 64, 128, or 256 pixels.'
+            elif not re.fullmatch(r'#[0-9A-Fa-f]{6}', values['foreground']):
+                error = 'Choose a valid text color.'
+            elif not re.fullmatch(r'#[0-9A-Fa-f]{6}', values['background']):
+                error = 'Choose a valid background color.'
+            elif values['foreground'].lower() == values['background'].lower():
+                error = 'Choose different text and background colors.'
+            else:
+                try:
+                    image = generate_avatar(
+                        values['initials'], values['foreground'],
+                        values['background'], int(values['size']),
+                    )
+                except AvatarServiceError:
+                    error = 'Avatar generation is unavailable. Please try again.'
+
+        return render_template(
+            'avatar.html', title='Generate Avatar', values=values,
+            error=error, image=image,
+        )
 
     @app.route('/record', methods=['GET', 'POST'])
     def record():

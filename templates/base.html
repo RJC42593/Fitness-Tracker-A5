@@ -19,7 +19,8 @@
                 ('home', 'Home'),
                 ('record', 'Record Workout'),
                 ('history', 'Workout History'),
-                ('progress', 'Track Exercise Progress')
+                ('progress', 'Track Exercise Progress'),
+                ('avatar', 'Generate Avatar')
             ] %}
                 <a href="{{ url_for(endpoint) }}"
                    {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>

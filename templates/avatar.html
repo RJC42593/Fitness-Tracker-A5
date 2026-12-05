@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block content %}
+    <h1>Generate Avatar</h1>
+    <p>Create a personal avatar from your initials without uploading a photo.</p>
+
+    <section class="panel">
+        <form method="get" action="{{ url_for('avatar') }}">
+            <label for="initials">Initials</label>
+            <p id="initials-help">Enter one or two letters A-Z. Your avatar is displayed here and is not saved to your workouts.</p>
+            <input id="initials" name="initials" type="text" maxlength="2"
+                   value="{{ values.initials }}" aria-describedby="initials-help" required>
+
+            <label for="foreground">Text color</label>
+            <input id="foreground" name="foreground" type="color" value="{{ values.foreground }}">
+
+            <label for="background">Background color</label>
+            <input id="background" name="background" type="color" value="{{ values.background }}">
+
+            <label for="size">Image size</label>
+            <select id="size" name="size">
+                {% for size in ['64', '128', '256'] %}
+                    <option value="{{ size }}" {% if values.size == size %}selected{% endif %}>
+                        {{ size }} by {{ size }} pixels
+                    </option>
+                {% endfor %}
+            </select>
+
+            <p><button type="submit">Generate Avatar</button></p>
+        </form>
+
+        {% if error %}
+            <p class="error" role="alert">{{ error }}</p>
+        {% endif %}
+    </section>
+
+    {% if image %}
+        <section class="panel">
+            <h2>Your Avatar</h2>
+            <img src="data:image/png;base64,{{ image }}"
+                 alt="Avatar with initials {{ values.initials }}"
+                 width="{{ values.size }}" height="{{ values.size }}">
+            <p>Change the settings above and select Generate Avatar to create another image.</p>
+        </section>
+    {% endif %}
+{% endblock %}
