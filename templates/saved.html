@@ -23,6 +23,18 @@
             <dd>{{ workout.weight }}</dd>
         </dl>
 
+        <form method="get" action="{{ url_for('saved_workout', workout_id=workout._id) }}">
+            <button type="submit" name="unit" value="kg">Show weight in kilograms</button>
+        </form>
+
+        {% if kilograms is not none %}
+            <p role="status">Weight in kilograms: <strong>{{ '%.2f'|format(kilograms) }} kg</strong></p>
+        {% endif %}
+
+        {% if conversion_warning %}
+            <p class="warning" role="status">{{ conversion_warning }}</p>
+        {% endif %}
+
         <a class="button" href="{{ url_for('record') }}">Record Another Workout</a>
         <a class="button secondary" href="{{ url_for('history') }}">View Workout History</a>
     </section>

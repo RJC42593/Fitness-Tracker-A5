@@ -16,7 +16,12 @@ from pymongo.errors import PyMongoError
 
 from database import init_database
 from progress import build_progress_chart
-from service_client import DateServiceError, format_history_dates
+from service_client import (
+    DateServiceError,
+    UnitServiceError,
+    format_history_dates,
+    weight_in_kilograms,
+)
 from workouts import (
     EXERCISES,
     exercise_choices,
@@ -40,6 +45,9 @@ def create_app(test_config=None):
     app.config['MONGODB_DB'] = os.getenv('MONGODB_DB', 'fitness_tracker').strip()
     app.config['DATE_FORMAT_URL'] = os.getenv(
         'DATE_FORMAT_URL', 'http://127.0.0.1:5001/format'
+    ).strip()
+    app.config['UNIT_CONVERSION_URL'] = os.getenv(
+        'UNIT_CONVERSION_URL', 'http://127.0.0.1:5004/convert'
     ).strip()
 
     if test_config is not None:
@@ -200,10 +208,24 @@ def create_app(test_config=None):
         if workout is None:
             abort(404, 'Workout not found.')
 
+        kilograms = None
+        conversion_warning = None
+
+        if request.args.get('unit') == 'kg':
+            try:
+                kilograms = weight_in_kilograms(workout['weight'])
+            except UnitServiceError:
+                conversion_warning = (
+                    'Weight conversion is unavailable. '
+                    'Your recorded weight is still shown in pounds. Please try again.'
+                )
+
         return render_template(
             'saved.html',
             title='Saved Workout',
             workout=workout,
+            kilograms=kilograms,
+            conversion_warning=conversion_warning,
         )
 
     return app
