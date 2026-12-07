@@ -1,4 +1,4 @@
-"""Request dates, conversions, and avatars from separate HTTP services."""
+"""Request dates, conversions, avatars, and reports from HTTP services."""
 
 import base64
 import json
@@ -19,6 +19,58 @@ class UnitServiceError(Exception):
 
 class AvatarServiceError(Exception):
     """The avatar service could not provide a PNG image."""
+
+
+class ReportServiceError(Exception):
+    """The report service could not provide a PDF."""
+
+
+def generate_workout_report(workouts):
+    records = []
+
+    for workout in workouts:
+        records.append({
+            'Date': workout['date'],
+            'Exercise': workout['exercise'],
+            'Sets': workout['sets'],
+            'Reps': workout['reps'],
+            'Weight (lbs)': workout['weight'],
+        })
+
+    payload = {
+        'title': 'Fitness Tracker Workout History',
+        'content': [{
+            'type': 'table',
+            'fields': ['Date', 'Exercise', 'Sets', 'Reps', 'Weight (lbs)'],
+            'records': records,
+        }],
+    }
+    request = Request(
+        current_app.config['PDF_REPORT_URL'],
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+        method='POST',
+    )
+
+    current_app.logger.info('PDF Report Generator request: %s', json.dumps(payload))
+
+    try:
+        with urlopen(request, timeout=10) as response:
+            pdf = response.read()
+            content_type = response.headers.get_content_type()
+    except HTTPError as error:
+        error.close()
+        raise ReportServiceError('The report service could not generate this PDF.') from None
+    except (URLError, OSError, ValueError):
+        raise ReportServiceError('The report service is unavailable.') from None
+
+    if content_type != 'application/pdf' or not pdf.startswith(b'%PDF-'):
+        raise ReportServiceError('The report service returned an invalid PDF.')
+
+    current_app.logger.info(
+        'PDF Report Generator response: application/pdf, %s bytes', len(pdf)
+    )
+    return pdf
 
 
 def generate_avatar(initials, foreground, background, size):

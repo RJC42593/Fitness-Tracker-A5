@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+from io import BytesIO
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,6 +11,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
@@ -20,9 +22,11 @@ from progress import build_progress_chart
 from service_client import (
     AvatarServiceError,
     DateServiceError,
+    ReportServiceError,
     UnitServiceError,
     format_history_dates,
     generate_avatar,
+    generate_workout_report,
     weight_in_kilograms,
 )
 from workouts import (
@@ -54,6 +58,9 @@ def create_app(test_config=None):
     ).strip()
     app.config['AVATAR_URL'] = os.getenv(
         'AVATAR_URL', 'http://127.0.0.1:5003/avatar'
+    ).strip()
+    app.config['PDF_REPORT_URL'] = os.getenv(
+        'PDF_REPORT_URL', 'http://127.0.0.1:5011/reports'
     ).strip()
 
     if test_config is not None:
@@ -193,6 +200,40 @@ def create_app(test_config=None):
             title='Workout History',
             workouts=display_workouts,
             date_warning=date_warning,
+        )
+
+    @app.get('/history/report')
+    def workout_report():
+        try:
+            workouts = list_workouts()
+        except (RuntimeError, PyMongoError):
+            return render_template(
+                'message.html', title='Workout report unavailable',
+                message='We could not load your workouts. Please try again.',
+            ), 503
+
+        if not workouts:
+            return render_template(
+                'message.html', title='No workouts to export',
+                message='Record a workout before downloading a report.',
+            )
+
+        try:
+            pdf = generate_workout_report(workouts)
+        except ReportServiceError:
+            return render_template(
+                'message.html', title='Workout report unavailable',
+                message=(
+                    'We could not generate your PDF report. '
+                    'Check that the PDF service is running and try again. '
+                    'Exercise names must use characters supported by the report font. '
+                    'Your saved workouts have not changed.'
+                ),
+            ), 503
+
+        return send_file(
+            BytesIO(pdf), mimetype='application/pdf', as_attachment=True,
+            download_name='workout-history.pdf',
         )
 
     @app.get('/progress')

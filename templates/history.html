@@ -9,6 +9,9 @@
     {% endif %}
 
     {% if workouts %}
+        <p><a class="button" href="{{ url_for('workout_report') }}">Download Workout Report (PDF)</a></p>
+        <p>The report includes all saved workouts, newest first, with dates in YYYY-MM-DD format and weights in pounds.</p>
+
         <div class="table-wrap" role="region" aria-label="Saved workouts table" tabindex="0">
             <table>
                 <caption class="visually-hidden">Workout History</caption>
